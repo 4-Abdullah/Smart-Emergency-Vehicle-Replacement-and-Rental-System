@@ -30,6 +30,7 @@ def main() -> None:
                 title="Home",
                 icon="🏠",
                 default=True,
+                url_path="home",          # ← unique
             ),
         ],
         "System": [
@@ -37,6 +38,7 @@ def main() -> None:
                 system_status.render,
                 title="System Status",
                 icon="⚙️",
+                url_path="system-status", # ← unique
             ),
         ],
     }
