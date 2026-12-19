@@ -1,42 +1,41 @@
-"""SQLAlchemy engine and session management."""
+from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Iterator
-
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 
 from config.settings import settings
 
 
 def normalize_database_url(url: str) -> str:
-    """Ensure PostgreSQL URLs use the installed psycopg driver."""
+    if not url:
+        raise RuntimeError(
+            "DATABASE_URL is missing. Configure it in .env for local development "
+            "or Streamlit Cloud Secrets for deployment."
+        )
+    # Supabase's SQLAlchemy connection string may use postgresql:// by default.
     if url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql+psycopg://", 1)
+        url = "postgresql://" + url[len("postgres://"):]
     if url.startswith("postgresql://"):
-        return url.replace("postgresql://", "postgresql+psycopg://", 1)
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    if not url.startswith("postgresql+psycopg://"):
+        raise ValueError("DATABASE_URL must be a PostgreSQL URL using psycopg 3.")
     return url
 
 
-DATABASE_URL = normalize_database_url(settings.database_url)
-
-engine_options: dict = {"pool_pre_ping": True}
-if DATABASE_URL.startswith("sqlite"):
-    engine_options["connect_args"] = {"check_same_thread": False}
-
-engine = create_engine(DATABASE_URL, **engine_options)
-
-SessionLocal = sessionmaker(
-    bind=engine,
-    class_=Session,
-    autoflush=False,
-    expire_on_commit=False,
+engine = create_engine(
+    normalize_database_url(settings.database_url),
+    pool_pre_ping=True,
+    pool_size=3,
+    max_overflow=2,
+    pool_recycle=1800,
+    connect_args={"connect_timeout": 10},
 )
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
 @contextmanager
-def session_scope() -> Iterator[Session]:
-    """Provide a transactional database session."""
+def session_scope():
     session = SessionLocal()
     try:
         yield session
