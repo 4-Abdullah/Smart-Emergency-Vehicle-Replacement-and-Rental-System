@@ -75,7 +75,7 @@ def main():
             st.Page(
                 auth_pages.profile,
                 title="My Profile",
-                icon="👤"
+                icon="👤",
                 url_path="Profile",          # ← unique
             ),
         ]
