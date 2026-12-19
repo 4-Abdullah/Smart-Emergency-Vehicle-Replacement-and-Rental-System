@@ -3,7 +3,7 @@ import streamlit as st
 from config.settings import settings
 from auth.session import current_user, logout_user
 from ui.pages import auth_pages, dashboard
-from ui.pages import vehicle_search, provider_vehicles
+from ui.pages import vehicle_search, provider_vehicles, customer_bookings, provider_bookings
 from utils.logger import configure_logging
 
 
@@ -69,6 +69,14 @@ def main():
                     default=True,
                     url_path="Browse"
                 ),
+
+                st.Page(
+                    customer_bookings.render,
+                    title="Emergency Request & Bookings",
+                    icon="🚨",
+                    url_path="CustomerBookings",
+                ),
+
                 st.Page(
                     dashboard.render,
                     title="Dashboard",
@@ -93,6 +101,12 @@ def main():
                     icon="📊",
                     default=True,
                     url_path="Dashboard"
+                ),
+                st.Page(
+                    provider_bookings.render,
+                    title="Booking Requests",
+                    icon="📋",
+                    url_path="ProviderBookings",
                 ),
                 st.Page(
                     provider_vehicles.render,
