@@ -8,11 +8,7 @@ from config.settings import settings
 
 
 def normalize_database_url(url: str) -> str:
-    if not url:
-        raise RuntimeError(
-            "DATABASE_URL is missing. Configure it in .env for local development "
-            "or Streamlit Cloud Secrets for deployment."
-        )
+    
     # Supabase's SQLAlchemy connection string may use postgresql:// by default.
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
