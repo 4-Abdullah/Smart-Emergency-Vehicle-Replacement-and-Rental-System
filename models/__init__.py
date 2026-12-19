@@ -1,3 +1,4 @@
 """SQLAlchemy model registry."""
 from models.user import User
-__all__ = ["User"]
+from models.vehicle import Vehicle
+__all__ = ["User", "Vehicle"]
