@@ -56,7 +56,7 @@ def main():
 
         st.navigation(pages, position="sidebar").run()
         return
-
+    
     pages = {
         "Workspace": [
             st.Page(
@@ -69,7 +69,7 @@ def main():
                 vehicle_search.render,
                 title="Browse Vehicles",
                 icon="🚘",
-                default=True,
+                default=user.role=="user"=True,
                 url_path="Browse",          # ← unique
             ),
             st.Page(
@@ -89,6 +89,7 @@ def main():
             st.Page(
                 dashboard.render,
                 title="Dashboard",
+                default=True,
                 icon="📊",
                 url_path="Dashboard"
             ),
