@@ -87,7 +87,7 @@ def main():
             st.Page(
                 provider_vehicles.render,
                 title="My Vehicle Inventory",
-                icon="🚗"
+                icon="🚗",
                 url_path="Inventory",          # ← unique
             )
         ]
