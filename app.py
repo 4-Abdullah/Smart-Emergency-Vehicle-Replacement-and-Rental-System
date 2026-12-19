@@ -63,13 +63,13 @@ def main():
                 dashboard.render,
                 title="Dashboard",
                 icon="📊",
-                default=True,
                 url_path="Dashboard",          # ← unique
             ),
             st.Page(
                 vehicle_search.render,
                 title="Browse Vehicles",
                 icon="🚘",
+                default=True,
                 url_path="Browse",          # ← unique
             ),
             st.Page(
