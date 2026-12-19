@@ -17,7 +17,7 @@ def normalize_database_url(url: str) -> str:
 
 engine = create_engine(normalize_database_url(settings.database_url), pool_pre_ping=True,
     pool_size=3, max_overflow=2, pool_recycle=1800, connect_args={"connect_timeout": 10})
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 @contextmanager
 def session_scope():
