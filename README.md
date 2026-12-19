@@ -54,3 +54,13 @@ Run `python -m scripts.init_db` once for each schema release before deploying th
 - Application authorization must be enforced in Python services/pages, not by hiding navigation alone.
 - The current Phase 2 scope is authentication/profile foundation. Email verification, password reset, rate limiting, MFA, provider business verification, and fine-grained admin workflows are not yet implemented.
 - Do not expose the database URL or any privileged database credentials to browser-side code.
+
+
+## Access control and sign-in gate
+
+Unauthenticated visitors see only the Sign in and Register pages. The application
+dashboard and profile page are added to Streamlit navigation only after a valid
+account session is loaded from the database. Signing out clears the session and
+returns the visitor to the sign-in screen. Keep authorization checks in each
+protected page/service as features are added; hiding navigation alone is not a
+security boundary.
