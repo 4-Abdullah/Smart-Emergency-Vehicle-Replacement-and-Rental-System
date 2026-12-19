@@ -63,7 +63,7 @@ def main():
                     dashboard.render,
                     title="Dashboard",
                     icon="📊",
-                    url_path="Dashboard",          # ← unique
+                    url_path="UserDashboard",          # ← unique
                 ),
                 st.Page(
                     vehicle_search.render,
@@ -76,7 +76,7 @@ def main():
                     auth_pages.profile,
                     title="My Profile",
                     icon="👤",
-                    url_path="Profile",          # ← unique
+                    url_path="userProfile",          # ← unique
                 ),
             ]
         }
@@ -88,7 +88,7 @@ def main():
                 dashboard.render,
                 title="Dashboard",
                 icon="📊",
-                url_path="Dashboard",          # ← unique
+                url_path="providerDashboard",          # ← unique
             ),
             st.Page(
                 provider_vehicles.render,
@@ -101,7 +101,7 @@ def main():
                 auth_pages.profile,
                 title="My Profile",
                 icon="👤",
-                url_path="Profile",          # ← unique
+                url_path="providerProfile",          # ← unique
             ),
         ]
     if user.role in {"admin"}:
@@ -110,20 +110,20 @@ def main():
                 provider_vehicles.render,
                 title="My Vehicle Inventory",
                 icon="🚗",
-                url_path="Inventory",          # ← unique
+                url_path="adminInventory",          # ← unique
             ),
             st.Page(
                 dashboard.render,
                 title="Dashboard",
                 default=True,
                 icon="📊",
-                url_path="Dashboard",          # ← unique
+                url_path="adminDashboard",          # ← unique
             ),
             st.Page(
                 auth_pages.profile,
                 title="My Profile",
                 icon="👤",
-                url_path="Profile",          # ← unique
+                url_path="adminProfile",          # ← unique
             ),
         ]
     
