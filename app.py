@@ -82,7 +82,7 @@ def main():
         }
     
     # Inventory management is only exposed to providers and admins.
-    if user.role in {"provider"}:
+    elif user.role in {"provider"}:
         pages["Provider Tools"] = [
             st.Page(
                 dashboard.render,
@@ -104,7 +104,7 @@ def main():
                 url_path="providerProfile",          # ← unique
             ),
         ]
-    if user.role in {"admin"}:
+    elif user.role in {"admin"}:
         pages["Admin Tools"] = [
             st.Page(
                 provider_vehicles.render,
