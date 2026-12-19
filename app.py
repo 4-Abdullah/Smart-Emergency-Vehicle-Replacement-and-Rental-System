@@ -59,7 +59,7 @@ def main():
     
     role = user.role.lower()
 
-    if role == "user":
+    if role == "customer":
         pages = {
             "Workspace": [
                 st.Page(
