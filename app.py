@@ -57,51 +57,80 @@ def main():
         st.navigation(pages, position="sidebar").run()
         return
     
-    pages = {
-        "Workspace": [
-            st.Page(
-                dashboard.render,
-                title="Dashboard",
-                icon="📊",
-                url_path="UserDashboard",          # ← unique
-            ),
-            st.Page(
-                vehicle_search.render,
-                title="Browse Vehicles",
-                icon="🚘",
-                default=user.role=="user"=True,
-                url_path="Browse",          # ← unique
-            ),
-            st.Page(
-                auth_pages.profile,
-                title="My Profile",
-                icon="👤",
-                url_path="Profile",          # ← unique
-            ),
-        ]
-    }
+    role = user.role.lower()
 
-    
+    if role == "user":
+        pages = {
+            "Workspace": [
+                st.Page(
+                    vehicle_search.render,
+                    title="Browse Vehicles",
+                    icon="🚘",
+                    default=True,
+                    url_path="Browse"
+                ),
+                st.Page(
+                    dashboard.render,
+                    title="Dashboard",
+                    icon="📊",
+                    url_path="UserDashboard"
+                ),
+                st.Page(
+                    auth_pages.profile,
+                    title="My Profile",
+                    icon="👤",
+                    url_path="Profile"
+                ),
+            ]
+        }
 
-     # Inventory management is only exposed to providers and admins.
-    if user.role in {"provider","admin"}:
-        pages["Provider Tools"] = [
-            st.Page(
-                dashboard.render,
-                title="Dashboard",
-                default=True,
-                icon="📊",
-                url_path="Dashboard"
-            ),
-            st.Page(
-                provider_vehicles.render,
-                title="My Vehicle Inventory",
-                icon="🚗",
-                url_path="Inventory",          # ← unique
-            ),
-            
-        ]
-    
+    elif role == "provider":
+        pages = {
+            "Workspace": [
+                st.Page(
+                    dashboard.render,
+                    title="Dashboard",
+                    icon="📊",
+                    default=True,
+                    url_path="Dashboard"
+                ),
+                st.Page(
+                    provider_vehicles.render,
+                    title="My Vehicle Inventory",
+                    icon="🚗",
+                    url_path="Inventory"
+                ),
+                st.Page(
+                    auth_pages.profile,
+                    title="My Profile",
+                    icon="👤",
+                    url_path="Profile"
+                ),
+            ]
+        }
+
+    elif role == "admin":
+        pages = {
+            "Workspace": [
+                st.Page(
+                    dashboard.render,
+                    title="Dashboard",
+                    icon="📊",
+                    default=True,
+                    url_path="Dashboard"
+                ),
+                st.Page(
+                    auth_pages.profile,
+                    title="My Profile",
+                    icon="👤",
+                    url_path="Profile"
+                ),
+            ]
+        }
+
+    else:
+        st.error("Your account has an invalid role.")
+        st.stop()
 
     st.navigation(pages, position="sidebar").run()
 
