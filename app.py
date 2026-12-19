@@ -56,9 +56,34 @@ def main():
 
         st.navigation(pages, position="sidebar").run()
         return
+    if user.role in {"user"}:
+        pages = {
+            "Workspace": [
+                st.Page(
+                    dashboard.render,
+                    title="Dashboard",
+                    icon="📊",
+                    url_path="Dashboard",          # ← unique
+                ),
+                st.Page(
+                    vehicle_search.render,
+                    title="Browse Vehicles",
+                    icon="🚘",
+                    default=True,
+                    url_path="Browse",          # ← unique
+                ),
+                st.Page(
+                    auth_pages.profile,
+                    title="My Profile",
+                    icon="👤",
+                    url_path="Profile",          # ← unique
+                ),
+            ]
+        }
 
-    pages = {
-        "Workspace": [
+    # Inventory management is only exposed to providers and admins.
+    if user.role in {"provider"}:
+        pages["Provider Tools"] = [
             st.Page(
                 dashboard.render,
                 title="Dashboard",
@@ -66,11 +91,11 @@ def main():
                 url_path="Dashboard",          # ← unique
             ),
             st.Page(
-                vehicle_search.render,
-                title="Browse Vehicles",
-                icon="🚘",
+                provider_vehicles.render,
+                title="My Vehicle Inventory",
                 default=True,
-                url_path="Browse",          # ← unique
+                icon="🚗",
+                url_path="Inventory",          # ← unique
             ),
             st.Page(
                 auth_pages.profile,
@@ -79,18 +104,29 @@ def main():
                 url_path="Profile",          # ← unique
             ),
         ]
-    }
-
-    # Inventory management is only exposed to providers and admins.
-    if user.role in {"provider", "admin"}:
+    if user.role in {"admin"}:
         pages["Provider Tools"] = [
             st.Page(
                 provider_vehicles.render,
                 title="My Vehicle Inventory",
                 icon="🚗",
                 url_path="Inventory",          # ← unique
-            )
+            ),
+            st.Page(
+                dashboard.render,
+                title="Dashboard",
+                default=True,
+                icon="📊",
+                url_path="Dashboard",          # ← unique
+            ),
+            st.Page(
+                auth_pages.profile,
+                title="My Profile",
+                icon="👤",
+                url_path="Profile",          # ← unique
+            ),
         ]
+    
 
     st.navigation(pages, position="sidebar").run()
 
