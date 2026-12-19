@@ -64,16 +64,19 @@ def main():
                 title="Dashboard",
                 icon="📊",
                 default=True
+                url_path="Dashboard",          # ← unique
             ),
             st.Page(
                 vehicle_search.render,
                 title="Browse Vehicles",
                 icon="🚘"
+                url_path="Browse",          # ← unique
             ),
             st.Page(
                 auth_pages.profile,
                 title="My Profile",
                 icon="👤"
+                url_path="Profile",          # ← unique
             ),
         ]
     }
@@ -85,6 +88,7 @@ def main():
                 provider_vehicles.render,
                 title="My Vehicle Inventory",
                 icon="🚗"
+                url_path="Inventory",          # ← unique
             )
         ]
 
