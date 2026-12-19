@@ -1,93 +1,56 @@
 # Smart Emergency Rental
 
-A shared online application for customers, rental providers, and administrators.
-The deployed Streamlit app connects to one hosted Supabase PostgreSQL database,
-so all users see the same bookings and records.
+Shared Streamlit application for customers, rental providers, and administrators, backed by Supabase PostgreSQL.
+
+## Phase 2: Authentication and user management
+
+- Customer and rental-provider registration.
+- Email/password sign-in and sign-out.
+- Argon2 password hashing.
+- Profile name and phone editing.
+- Server-side role field and account-active check.
+- Admin role cannot be selected during public registration.
 
 ## Architecture
 
-Browser users -> Streamlit Community Cloud -> Python / SQLAlchemy -> Supabase PostgreSQL
+Browser -> Streamlit Community Cloud -> Python services/repositories -> SQLAlchemy -> Supabase PostgreSQL.
+No Docker or local PostgreSQL server is required. Local development uses the hosted Supabase database.
 
-There is no local PostgreSQL requirement and no Docker requirement. Local development
-runs the Streamlit app on your computer but connects to the same Supabase database.
+## Setup
 
-## 1. Create the Supabase database
+1. Create a Supabase project.
+2. In Supabase **Connect**, choose **Session Pooler** and **SQLAlchemy**. Keep the generated host, port, username and database; use `postgresql+psycopg://` as the SQLAlchemy driver prefix.
+3. Copy `.env.example` to `.env` and set `DATABASE_URL` to your connection string. URL-encode special characters in the password.
+4. Install Python 3.11+ and dependencies: `pip install -r requirements.txt`.
+5. Test: `python -m scripts.check_db`.
+6. Apply schema migrations: `python -m scripts.init_db`.
+7. Run: `streamlit run app.py`.
 
-1. Create a project at https://supabase.com/.
-2. Open the project dashboard and choose **Connect**.
-3. Select **Session Pooler** and the **SQLAlchemy** connection format.
-4. Copy the generated connection details exactly (host, port, username, database).
-5. Put the URL in the form below. Keep the generated Session Pooler host and port;
-   change only the driver prefix to `postgresql+psycopg://` if Supabase shows
-   `postgresql://`.
+## Create the first administrator
 
-   `postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres`
+1. Register a normal account through the app.
+2. From a trusted terminal with the Supabase `DATABASE_URL` configured, run `python -m scripts.promote_admin`.
+3. Enter that account's email and type `PROMOTE` when prompted.
+Never expose admin promotion as a public UI feature. Restrict access to the database credentials and trusted terminal.
 
-If your password contains URL-reserved characters (such as `@`, `:`, `/`, `#`, or `%`),
-URL-encode the password before placing it in the connection URL. Do not share or commit
-the connection string.
+## Deploy to Streamlit Community Cloud
 
-Session Pooler is the IPv4-compatible option for networks where direct connections
-are not available over IPv4. Use the exact pooler details shown for your project.
+Push the project to GitHub and deploy `app.py` through https://share.streamlit.io/.
+In app Settings -> Secrets, configure:
 
-## 2. Run locally (no local database server)
+```toml
+DATABASE_URL = "postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres"
+APP_ENV = "production"
+LOG_LEVEL = "INFO"
+AUTO_MIGRATE = "false"
+```
 
-1. Install Python 3.11 or newer.
-2. Create and activate a virtual environment:
-   - Windows PowerShell: `py -m venv .venv` then `.venv\Scripts\Activate.ps1`
-   - macOS/Linux: `python3 -m venv .venv` then `source .venv/bin/activate`
-3. Install dependencies: `pip install -r requirements.txt`
-4. Copy `.env.example` to `.env`.
-5. Replace `DATABASE_URL` in `.env` with your Supabase Session Pooler URL.
-6. Test the connection: `python -m scripts.check_db`
-7. Apply migrations: `python -m scripts.init_db`
-8. Start the app: `streamlit run app.py`
+Run `python -m scripts.init_db` once for each schema release before deploying the new app version. Do not run migrations concurrently from app workers. Never commit `.env` or `.streamlit/secrets.toml`.
 
-## 3. Deploy online with GitHub and Streamlit Community Cloud
+## Important security notes
 
-1. Create a GitHub repository and upload this project.
-2. Confirm `.env` is not committed. Never commit passwords, API keys, or `.streamlit/secrets.toml`.
-3. Open https://share.streamlit.io/ and sign in with GitHub.
-4. Create an app, select your repository, branch, and `app.py`.
-5. In the app's **Settings -> Secrets**, add:
-
-   ```toml
-   DATABASE_URL = "postgresql+psycopg://USER:PASSWORD@HOST:PORT/postgres"
-   APP_ENV = "production"
-   LOG_LEVEL = "INFO"
-   AUTO_MIGRATE = "false"
-   ```
-
-6. Save secrets and deploy. The app will use the same Supabase database as local development.
-
-## 4. Database migrations
-
-Schema changes are managed by Alembic. Apply migrations once per release/deployment:
-
-`python -m scripts.init_db`
-
-Do not use `Base.metadata.create_all()` as a substitute for production migrations.
-The Phase 1 baseline intentionally creates no business tables; later phases add
-users, providers, vehicles, bookings, and related tables through versioned migrations.
-
-Keep `AUTO_MIGRATE=false` in hosted deployments. Running migrations automatically
-from every Streamlit app process can cause competing migration attempts.
-
-## 5. Connection troubleshooting
-
-- **Missing DATABASE_URL**: set it in `.env` locally or Streamlit Cloud Secrets online.
-- **Authentication failed**: verify the Supabase database password; URL-encode special characters.
-- **Connection refused / timeout**: copy the current Session Pooler host and port from
-  Supabase Connect; do not substitute the direct database host.
-- **Driver error**: ensure the URL starts with `postgresql+psycopg://` and dependencies
-  were installed from `requirements.txt`.
-- **Connection test**: run `python -m scripts.check_db`.
-
-## Security notes
-
-- Never commit `.env`, Streamlit secrets, or database credentials.
-- Use Supabase Row Level Security for direct client access if that is introduced later.
-  This Python server-side app should access the database using its server-side connection
-  secret and enforce user roles in application code.
-- Use a least-privilege database role for production once the schema and access model
-  are established. Do not expose a service-role key in browser code.
+- Passwords are stored as Argon2 hashes, never plaintext.
+- Public registration permits only `customer` and `provider`; admin assignment is an explicit trusted-operator action.
+- Application authorization must be enforced in Python services/pages, not by hiding navigation alone.
+- The current Phase 2 scope is authentication/profile foundation. Email verification, password reset, rate limiting, MFA, provider business verification, and fine-grained admin workflows are not yet implemented.
+- Do not expose the database URL or any privileged database credentials to browser-side code.

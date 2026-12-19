@@ -22,11 +22,11 @@ def _read_setting(name: str, default: str = "") -> str:
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str
-    app_env: str
-    log_level: str
-    database_url: str
-    auto_migrate: bool
+    app_name: str = "Smart Emergency Rental"
+    app_env: str = "development"
+    log_level: str = "INFO"
+    database_url: str = ""
+    auto_migrate: bool = False
 
     @classmethod
     def from_environment(cls) -> "Settings":
