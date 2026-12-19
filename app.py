@@ -90,7 +90,6 @@ def main():
                 dashboard.render,
                 title="Dashboard",
                 icon="📊",
-                default=True,
                 url_path="Dashboard"
             ),
             st.Page(
