@@ -80,7 +80,7 @@ def main():
                 ),
             ]
         }
-
+    
     # Inventory management is only exposed to providers and admins.
     if user.role in {"provider"}:
         pages["Provider Tools"] = [
@@ -105,7 +105,7 @@ def main():
             ),
         ]
     if user.role in {"admin"}:
-        pages["Provider Tools"] = [
+        pages["Admin Tools"] = [
             st.Page(
                 provider_vehicles.render,
                 title="My Vehicle Inventory",
@@ -127,7 +127,6 @@ def main():
             ),
         ]
     
-
     st.navigation(pages, position="sidebar").run()
 
 
