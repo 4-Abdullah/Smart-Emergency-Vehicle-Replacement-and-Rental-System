@@ -142,8 +142,8 @@ class BookingService:
                 for booking, vehicle, provider_name in rows
             ]
 
-   @staticmethod
-   def provider_bookings(provider):
+    @staticmethod
+    def provider_bookings(provider):
         BookingService._require_role(provider, "provider", "admin")
     
         with session_scope() as session:
