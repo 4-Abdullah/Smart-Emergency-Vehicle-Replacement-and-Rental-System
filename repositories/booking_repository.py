@@ -1,7 +1,7 @@
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from models.booking import Booking
+
 from models.booking import Booking
 from models.vehicle import Vehicle
 from models.user import User
@@ -12,14 +12,41 @@ class BookingRepository:
     ACTIVE_STATUSES = ("provider_confirmed", "active")
 
     @staticmethod
+    def create(session: Session, booking_data: dict):
+        booking = Booking(**booking_data)
+        session.add(booking)
+        session.flush()
+        return booking
+
+    @staticmethod
+    def get_by_id(session: Session, booking_id: int):
+        return session.get(Booking, booking_id)
+
+    @staticmethod
+    def get_by_id_for_update(session: Session, booking_id: int):
+        statement = (
+            select(Booking)
+            .where(Booking.id == booking_id)
+            .with_for_update()
+        )
+        return session.scalar(statement)
+
+    @staticmethod
     def lock_vehicle(session: Session, vehicle_id: int):
-        """Lock a vehicle row while confirming a booking."""
         statement = (
             select(Vehicle)
             .where(Vehicle.id == vehicle_id)
             .with_for_update()
         )
         return session.scalar(statement)
+
+    @staticmethod
+    def get_vehicle(session: Session, vehicle_id: int):
+        return session.get(Vehicle, vehicle_id)
+
+    @staticmethod
+    def get_user(session: Session, user_id: int):
+        return session.get(User, user_id)
 
     @staticmethod
     def has_confirmed_overlap(
@@ -29,15 +56,7 @@ class BookingRepository:
         return_date,
         exclude_booking_id=None,
     ) -> bool:
-        """
-        Check overlapping confirmed or active bookings.
 
-        Date intervals are treated as half-open:
-        [pickup_date, return_date)
-
-        This allows one rental to end on the same day
-        another rental begins.
-        """
         statement = select(Booking.id).where(
             Booking.vehicle_id == vehicle_id,
             Booking.status.in_(
@@ -53,25 +72,6 @@ class BookingRepository:
             )
 
         return session.scalar(statement.limit(1)) is not None
-
-    @staticmethod
-    def create(session: Session, booking_data: dict):
-        booking = Booking(**booking_data)
-        session.add(booking)
-        session.flush()
-        return booking
-    @staticmethod
-    def lock_vehicle(session, vehicle_id: int):
-        statement = (
-            select(Vehicle)
-            .where(Vehicle.id == vehicle_id)
-            .with_for_update()
-        )
-
-        return session.execute(statement).scalar_one_or_none()
-    @staticmethod
-    def get_by_id(session: Session, booking_id: int):
-        return session.get(Booking, booking_id)
 
     @staticmethod
     def customer_bookings(session: Session, customer_id: int):
@@ -94,15 +94,7 @@ class BookingRepository:
             .order_by(Booking.created_at.desc())
         )
         return session.execute(statement).all()
-    @staticmethod
-    def get_by_id_for_update(session, booking_id: int):
-        statement = (
-            select(Booking)
-            .where(Booking.id == booking_id)
-            .with_for_update()
-        )
 
-        return session.execute(statement).scalar_one_or_none()
     @staticmethod
     def all_bookings(session: Session):
         statement = (
@@ -112,3 +104,7 @@ class BookingRepository:
             .order_by(Booking.created_at.desc())
         )
         return session.execute(statement).all()
+
+    @staticmethod
+    def flush(session: Session):
+        session.flush()
