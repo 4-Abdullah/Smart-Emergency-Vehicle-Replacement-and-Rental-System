@@ -44,7 +44,7 @@ def render():
     )
 
     try:
-        bookings = BookingService.admin_bookings(admin)
+        bookings = BookingService.provider_bookings(admin)
     except Exception as exc:
         st.error(f"Could not load bookings: {exc}")
         return
