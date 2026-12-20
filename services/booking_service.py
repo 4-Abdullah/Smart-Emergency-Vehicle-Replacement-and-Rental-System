@@ -143,44 +143,44 @@ class BookingService:
             ]
 
    @staticmethod
-def provider_bookings(provider):
-    BookingService._require_role(provider, "provider", "admin")
-
-    with session_scope() as session:
-        if provider.role == "admin":
-            rows = BookingRepository.all_bookings(session)
-        else:
-            rows = BookingRepository.provider_bookings(
-                session, provider.id
-            )
-
-        results = []
-
-        for booking, vehicle, other_name in rows:
-            data = BookingService._serialize(
-                booking, vehicle, other_name
-            )
-
+   def provider_bookings(provider):
+        BookingService._require_role(provider, "provider", "admin")
+    
+        with session_scope() as session:
             if provider.role == "admin":
-                customer = BookingRepository.get_user(
-                    session, booking.customer_id
-                )
-                owner = BookingRepository.get_user(
-                    session, booking.provider_id
-                )
-
-                data["customer_name"] = (
-                    customer.full_name if customer else "—"
-                )
-                data["provider_name"] = (
-                    owner.full_name if owner else "—"
-                )
+                rows = BookingRepository.all_bookings(session)
             else:
-                data["customer_name"] = other_name
-
-            results.append(data)
-
-        return results
+                rows = BookingRepository.provider_bookings(
+                    session, provider.id
+                )
+    
+            results = []
+    
+            for booking, vehicle, other_name in rows:
+                data = BookingService._serialize(
+                    booking, vehicle, other_name
+                )
+    
+                if provider.role == "admin":
+                    customer = BookingRepository.get_user(
+                        session, booking.customer_id
+                    )
+                    owner = BookingRepository.get_user(
+                        session, booking.provider_id
+                    )
+    
+                    data["customer_name"] = (
+                        customer.full_name if customer else "—"
+                    )
+                    data["provider_name"] = (
+                        owner.full_name if owner else "—"
+                    )
+                else:
+                    data["customer_name"] = other_name
+    
+                results.append(data)
+    
+            return results
 
     @staticmethod
     def provider_decision(user, booking_id, decision, provider_note=None):
