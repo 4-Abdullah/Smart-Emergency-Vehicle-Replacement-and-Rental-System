@@ -20,8 +20,11 @@ VALID_STATUSES = {
 }
 
 
+class BookingService:
+
     @staticmethod
-    def _serialize(booking, vehicle, provider_name):
+    def _serialize(booking, vehicle, other_name=None):
+        """Convert ORM objects into safe dictionaries."""
         return {
             "id": booking.id,
             "customer_id": booking.customer_id,
@@ -30,17 +33,20 @@ VALID_STATUSES = {
             "vehicle_name": (
                 f"{vehicle.year} {vehicle.make} {vehicle.model}"
             ),
-            "provider_name": provider_name,
+            "vehicle_category": vehicle.category,
+            "vehicle_location": vehicle.location,
             "breakdown_description": booking.breakdown_description,
             "breakdown_location": booking.breakdown_location,
+            "requested_category": booking.requested_category,
             "pickup_date": booking.pickup_date,
             "return_date": booking.return_date,
+            "daily_rate": float(booking.daily_rate_snapshot),
             "rental_days": booking.rental_days,
-            "daily_rate": booking.daily_rate_snapshot,
-            "total_price": booking.total_price,
+            "total_price": float(booking.total_price),
             "status": booking.status,
-            "payment_status": booking.payment_status,
             "provider_note": booking.provider_note,
+            "payment_status": booking.payment_status,
+            "other_name": other_name,
             "created_at": booking.created_at,
         }
 
