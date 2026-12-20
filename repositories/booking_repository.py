@@ -1,7 +1,7 @@
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from models.booking import Booking
 from models.booking import Booking
 from models.vehicle import Vehicle
 from models.user import User
@@ -60,7 +60,15 @@ class BookingRepository:
         session.add(booking)
         session.flush()
         return booking
+    @staticmethod
+    def lock_vehicle(session, vehicle_id: int):
+        statement = (
+            select(Vehicle)
+            .where(Vehicle.id == vehicle_id)
+            .with_for_update()
+        )
 
+        return session.execute(statement).scalar_one_or_none()
     @staticmethod
     def get_by_id(session: Session, booking_id: int):
         return session.get(Booking, booking_id)
@@ -86,7 +94,15 @@ class BookingRepository:
             .order_by(Booking.created_at.desc())
         )
         return session.execute(statement).all()
+    @staticmethod
+    def get_by_id_for_update(session, booking_id: int):
+    statement = (
+        select(Booking)
+        .where(Booking.id == booking_id)
+        .with_for_update()
+    )
 
+    return session.execute(statement).scalar_one_or_none()
     @staticmethod
     def all_bookings(session: Session):
         statement = (
