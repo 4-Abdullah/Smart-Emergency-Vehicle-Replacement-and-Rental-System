@@ -156,27 +156,24 @@ class BookingService:
     
             results = []
     
-            for booking, vehicle, other_name in rows:
-                data = BookingService._serialize(
-                    booking, vehicle, other_name
+            for row in rows:
+                booking, vehicle = row[0], row[1]
+    
+                data = BookingService._serialize(booking, vehicle)
+    
+                customer = BookingRepository.get_user(
+                    session, booking.customer_id
+                )
+                owner = BookingRepository.get_user(
+                    session, booking.provider_id
                 )
     
-                if provider.role == "admin":
-                    customer = BookingRepository.get_user(
-                        session, booking.customer_id
-                    )
-                    owner = BookingRepository.get_user(
-                        session, booking.provider_id
-                    )
-    
-                    data["customer_name"] = (
-                        customer.full_name if customer else "—"
-                    )
-                    data["provider_name"] = (
-                        owner.full_name if owner else "—"
-                    )
-                else:
-                    data["customer_name"] = other_name
+                data["customer_name"] = (
+                    customer.full_name if customer else "—"
+                )
+                data["provider_name"] = (
+                    owner.full_name if owner else "—"
+                )
     
                 results.append(data)
     
