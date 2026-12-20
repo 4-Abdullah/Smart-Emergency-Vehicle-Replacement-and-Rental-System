@@ -65,25 +65,25 @@ def main():
         pages = {
             "Emergency Services": [
                 st.Page(
-                    customer_bookings.render,
+                    customer_bookings.render_emergency_assistance,
                     title="Emergency Assistance",
                     icon="🚨",
                     default=True,
                     url_path="emergency-assistance",
+                ),
+            ],
+            "My Activity": [
+                st.Page(
+                    customer_bookings.render_booking_history,
+                    title="My Requests & Bookings",
+                    icon="📋",
+                    url_path="my-requests-bookings",
                 ),
                 st.Page(
                     auth_pages.profile,
                     title="My Profile",
                     icon="👤",
                     url_path="customer-profile",
-                ),
-            ],
-            "My Activity": [
-                st.Page(
-                    customer_bookings.render,
-                    title="My Requests & Bookings",
-                    icon="📋",
-                    url_path="my-requests-bookings",
                 ),
             ],
         }
