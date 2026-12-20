@@ -96,13 +96,13 @@ class BookingRepository:
         return session.execute(statement).all()
     @staticmethod
     def get_by_id_for_update(session, booking_id: int):
-    statement = (
-        select(Booking)
-        .where(Booking.id == booking_id)
-        .with_for_update()
-    )
+        statement = (
+            select(Booking)
+            .where(Booking.id == booking_id)
+            .with_for_update()
+        )
 
-    return session.execute(statement).scalar_one_or_none()
+        return session.execute(statement).scalar_one_or_none()
     @staticmethod
     def all_bookings(session: Session):
         statement = (
