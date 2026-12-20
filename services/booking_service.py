@@ -209,90 +209,75 @@ class BookingService:
                 for booking, vehicle, customer_name in rows
             ]
 
-    @staticmethod
-    def provider_decision(
-        provider,
-        booking_id,
-        accept,
-        provider_note=None,
-    ):
-        """Provider accepts or rejects a pending request."""
+   
+@staticmethod
+def provider_decision(
+    user,
+    booking_id: int,
+    decision: str,
+    provider_note: str | None = None,
+):
+    BookingService._require_role(user, "provider", "admin")
 
-        if provider.role not in {"provider", "admin"}:
+    if decision not in {"accept", "reject"}:
+        raise ValueError("Invalid booking decision.")
+
+    note = (provider_note or "").strip() or None
+
+    if note and len(note) > 1000:
+        raise ValueError("Provider note cannot exceed 1000 characters.")
+
+    with session_scope() as session:
+        booking = BookingRepository.get_by_id_for_update(
+            session, int(booking_id)
+        )
+
+        if booking is None:
+            raise ValueError("Booking not found.")
+
+        if user.role == "provider" and booking.provider_id != user.id:
             raise PermissionError(
-                "Provider or admin access required."
+                "You cannot manage another provider's booking."
             )
 
-        with session_scope() as session:
-            booking = BookingRepository.get_by_id(
-                session,
-                int(booking_id),
-            )
+        if booking.status != "pending_provider":
+            raise ValueError("This booking has already been processed.")
 
-            if booking is None:
-                raise ValueError("Booking not found.")
+        if decision == "accept":
+            vehicle = BookingRepository.lock_vehicle(
+                session, booking.vehicle_id
+            )
 
             if (
-                provider.role != "admin"
-                and booking.provider_id != provider.id
+                vehicle is None
+                or not vehicle.is_active
+                or not vehicle.is_available
             ):
-                raise PermissionError(
-                    "You cannot manage another provider's booking."
-                )
+                raise ValueError("This vehicle is no longer available.")
 
-            if booking.status != "pending_provider":
+            if vehicle.provider_id != booking.provider_id:
+                raise ValueError("Booking provider does not match vehicle owner.")
+
+            if BookingRepository.has_confirmed_overlap(
+                session,
+                booking.vehicle_id,
+                booking.pickup_date,
+                booking.return_date,
+                exclude_booking_id=booking.id,
+            ):
                 raise ValueError(
-                    "This booking has already been processed."
+                    "Another confirmed rental overlaps these dates."
                 )
 
-            if accept:
-                # Lock the vehicle row so concurrent acceptance
-                # attempts for this vehicle are serialized.
-                vehicle = BookingRepository.lock_vehicle(
-                    session,
-                    booking.vehicle_id,
-                )
+            booking.status = "provider_confirmed"
+        else:
+            booking.status = "rejected"
 
-                if vehicle is None:
-                    raise ValueError(
-                        "The associated vehicle no longer exists."
-                    )
+        booking.provider_note = note
+        BookingRepository.flush(session)
 
-                if not vehicle.is_active or not vehicle.is_available:
-                    raise ValueError(
-                        "This vehicle is no longer available."
-                    )
+        return BookingService._serialize(session, booking)
 
-                overlap = BookingRepository.has_confirmed_overlap(
-                    session,
-                    booking.vehicle_id,
-                    booking.pickup_date,
-                    booking.return_date,
-                    exclude_booking_id=booking.id,
-                )
-
-                if overlap:
-                    raise ValueError(
-                        "This vehicle already has a confirmed "
-                        "or active booking during those dates."
-                    )
-
-                booking.status = "provider_confirmed"
-
-            else:
-                booking.status = "rejected"
-
-            booking.provider_note = (
-                (provider_note or "").strip() or None
-            )
-
-            session.flush()
-
-            return {
-                "id": booking.id,
-                "status": booking.status,
-                "provider_note": booking.provider_note,
-            }
 
     @staticmethod
     def cancel_customer_booking(customer, booking_id):
