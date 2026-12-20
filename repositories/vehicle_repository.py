@@ -1,6 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session
 
+from models.booking import Booking
 from models.vehicle import Vehicle
 from models.user import User
 
@@ -41,7 +42,9 @@ class VehicleRepository:
         location=None,
         min_price=None,
         max_price=None,
-        available_only=True
+        available_only=True,
+        pickup_date=None,
+        return_date=None,
     ):
         statement = (
             select(Vehicle, User.full_name)
@@ -53,6 +56,25 @@ class VehicleRepository:
             statement = statement.where(
                 Vehicle.is_available.is_(True)
             )
+
+        if (pickup_date is None) != (return_date is None):
+            raise ValueError(
+                "Both pickup_date and return_date are required for date-based availability."
+            )
+
+        if pickup_date is not None:
+            if return_date <= pickup_date:
+                raise ValueError("Return date must be after pickup date.")
+
+            overlapping_booking = exists(
+                select(Booking.id).where(
+                    Booking.vehicle_id == Vehicle.id,
+                    Booking.status.in_(("provider_confirmed", "active")),
+                    Booking.pickup_date < return_date,
+                    Booking.return_date > pickup_date,
+                )
+            )
+            statement = statement.where(~overlapping_booking)
 
         if category and category != "All":
             statement = statement.where(
