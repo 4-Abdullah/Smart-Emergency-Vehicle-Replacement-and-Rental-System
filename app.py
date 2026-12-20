@@ -72,12 +72,6 @@ def main():
                     url_path="emergency-assistance",
                 ),
                 st.Page(
-                    dashboard.render,
-                    title="Dashboard",
-                    icon="📊",
-                    url_path="customer-dashboard",
-                ),
-                st.Page(
                     auth_pages.profile,
                     title="My Profile",
                     icon="👤",
