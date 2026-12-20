@@ -278,7 +278,17 @@ class BookingService:
 
             return BookingService._serialize(session, booking)
 
+    @staticmethod
+    def _require_role(user, *roles):
+        if user is None:
+            raise PermissionError("Please sign in first.")
 
+        if user.role not in roles:
+            raise PermissionError("You do not have permission to perform this action.")
+
+        if not user.is_active:
+            raise PermissionError("Your account is inactive.")
+        
     @staticmethod
     def cancel_customer_booking(customer, booking_id):
         if customer.role != "customer":
