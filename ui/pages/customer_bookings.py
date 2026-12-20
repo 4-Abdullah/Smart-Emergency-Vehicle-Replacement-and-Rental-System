@@ -55,24 +55,146 @@ def _format_vehicle(vehicle, provider_name):
     )
 
 
-def _load_available_vehicles():
+from datetime import date, timedelta
+
+
+def _load_available_vehicles(pickup_date, return_date):
+    """Load vehicles that are free for the selected rental dates."""
     try:
         results = VehicleService.search_vehicles(
-            available_only=True
+            available_only=True,
+            pickup_date=pickup_date,
+            return_date=return_date,
         )
 
         return [
             (vehicle, provider_name)
             for vehicle, provider_name in results
-            if (
-                _get_value(vehicle, "is_active", False)
-                and _get_value(vehicle, "is_available", False)
-            )
+            if vehicle.is_active and vehicle.is_available
         ]
 
     except Exception as exc:
         st.error(f"Unable to load available vehicles: {exc}")
         return []
+
+
+def _render_vehicle_selection(user):
+    request_data = st.session_state.get("emergency_request_details")
+
+    if not request_data:
+        st.info(
+            "First describe your breakdown to find suitable "
+            "replacement vehicles."
+        )
+        return
+
+    st.divider()
+    st.subheader("2. Select your rental period")
+
+    date_col1, date_col2 = st.columns(2)
+
+    with date_col1:
+        pickup_date = st.date_input(
+            "Pickup date",
+            value=date.today(),
+            min_value=date.today(),
+            key="emergency_pickup_date",
+        )
+
+    with date_col2:
+        return_date = st.date_input(
+            "Return date",
+            value=date.today() + timedelta(days=1),
+            min_value=date.today() + timedelta(days=1),
+            key="emergency_return_date",
+        )
+
+    if return_date <= pickup_date:
+        st.warning("Return date must be later than pickup date.")
+        return
+
+    st.subheader("3. Choose a replacement vehicle")
+    st.write(f"**Breakdown location:** {request_data['breakdown_location']}")
+    st.write(f"**Emergency:** {request_data['breakdown_description']}")
+
+    available_vehicles = _load_available_vehicles(
+        pickup_date,
+        return_date,
+    )
+
+    matching_vehicles = [
+        (vehicle, provider_name)
+        for vehicle, provider_name in available_vehicles
+        if vehicle.category == request_data["requested_category"]
+    ]
+
+    if not matching_vehicles:
+        st.warning(
+            "No vehicles in this category are available for the "
+            "selected rental dates. Try different dates or check again later."
+        )
+        return
+
+    vehicles_by_id = {
+        vehicle.id: (vehicle, provider_name)
+        for vehicle, provider_name in matching_vehicles
+    }
+
+    selected_vehicle_id = st.selectbox(
+        "Available replacement vehicles",
+        list(vehicles_by_id.keys()),
+        format_func=lambda vehicle_id: _format_vehicle(
+            vehicles_by_id[vehicle_id][0],
+            vehicles_by_id[vehicle_id][1],
+        ),
+        key="emergency_selected_vehicle_id",
+    )
+
+    selected_vehicle, provider_name = vehicles_by_id[selected_vehicle_id]
+    daily_rate = selected_vehicle.daily_rate
+    rental_days = (return_date - pickup_date).days
+    estimated_total = daily_rate * rental_days
+
+    st.info(
+        f"**Selected provider:** {provider_name}\n\n"
+        f"**Daily rental rate:** {daily_rate}"
+    )
+
+    st.metric(
+        "Estimated rental cost",
+        f"{estimated_total}",
+        f"{rental_days} day(s) × {daily_rate}/day",
+    )
+
+    st.caption(
+        "Availability is checked again when the provider confirms your request. "
+        "The final amount is calculated by the booking service."
+    )
+
+    if st.button(
+        "Submit emergency booking request",
+        type="primary",
+        use_container_width=True,
+    ):
+        request_payload = {
+            **request_data,
+            "vehicle_id": selected_vehicle_id,
+            "pickup_date": pickup_date,
+            "return_date": return_date,
+        }
+
+        try:
+            booking = BookingService.create_request(user, request_payload)
+            st.success(
+                f"Emergency request #{booking['id']} submitted successfully."
+            )
+            st.session_state.pop("emergency_request_details", None)
+            st.session_state.pop("emergency_selected_vehicle_id", None)
+            st.rerun()
+
+        except Exception as exc:
+            st.error(f"Unable to submit request: {exc}")
+
 
 
 def _show_booking_card(booking, index):
@@ -229,151 +351,6 @@ def _render_emergency_request(user):
     }
 
     st.session_state.pop("emergency_selected_vehicle_id", None)
-
-
-def _render_vehicle_selection(user):
-    request_data = st.session_state.get(
-        "emergency_request_details"
-    )
-
-    if not request_data:
-        st.info(
-            "First describe your breakdown to find suitable "
-            "replacement vehicles."
-        )
-        return
-
-    st.divider()
-    st.subheader("2. Choose a replacement vehicle")
-
-    st.write(
-        f"**Breakdown location:** "
-        f"{request_data['breakdown_location']}"
-    )
-
-    st.write(
-        f"**Emergency:** "
-        f"{request_data['breakdown_description']}"
-    )
-
-    available_vehicles = _load_available_vehicles()
-
-    matching_vehicles = [
-        (vehicle, provider_name)
-        for vehicle, provider_name in available_vehicles
-        if (
-            _get_value(vehicle, "category")
-            == request_data["requested_category"]
-        )
-    ]
-
-    if not matching_vehicles:
-        st.warning(
-            "No available vehicles match this category. "
-            "Please try again later or select another category."
-        )
-        return
-
-    vehicles_by_id = {
-        _get_value(vehicle, "id"): (vehicle, provider_name)
-        for vehicle, provider_name in matching_vehicles
-    }
-
-    selected_vehicle_id = st.selectbox(
-        "Available replacement vehicles",
-        list(vehicles_by_id.keys()),
-        format_func=lambda vehicle_id: _format_vehicle(
-            vehicles_by_id[vehicle_id][0],
-            vehicles_by_id[vehicle_id][1],
-        ),
-        key="emergency_selected_vehicle_id",
-    )
-
-    selected_vehicle, provider_name = vehicles_by_id[
-        selected_vehicle_id
-    ]
-
-    st.info(
-        f"**Selected provider:** {provider_name}\n\n"
-        f"**Daily rental rate:** "
-        f"{_get_value(selected_vehicle, 'daily_rate', 0)}"
-    )
-
-    st.subheader("3. Select your rental period")
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-        pickup_date = st.date_input(
-            "Pickup date",
-            value=date.today(),
-            min_value=date.today(),
-            key="emergency_pickup_date",
-        )
-
-    with col2:
-        return_date = st.date_input(
-            "Return date",
-            value=date.today(),
-            min_value=date.today(),
-            key="emergency_return_date",
-        )
-
-    if return_date <= pickup_date:
-        st.warning("Return date must be later than pickup date.")
-        return
-
-    rental_days = (return_date - pickup_date).days
-    daily_rate = _get_value(selected_vehicle, "daily_rate", 0)
-    estimated_total = daily_rate * rental_days
-
-    st.metric(
-        "Estimated rental cost",
-        f"{estimated_total}",
-        f"{rental_days} day(s) × {daily_rate}/day",
-    )
-
-    st.caption(
-        "The provider must approve your request. "
-        "The final amount is calculated by the booking service."
-    )
-
-    if st.button(
-        "Submit emergency booking request",
-        type="primary",
-        use_container_width=True,
-    ):
-        request_payload = {
-            **request_data,
-            "vehicle_id": selected_vehicle_id,
-            "pickup_date": pickup_date,
-            "return_date": return_date,
-        }
-
-        try:
-            booking = BookingService.create_request(
-                user,
-                request_payload,
-            )
-
-            st.success(
-                f"Emergency request #{booking['id']} "
-                "submitted successfully."
-            )
-
-            st.session_state.pop(
-                "emergency_request_details",
-                None,
-            )
-            st.session_state.pop(
-                "emergency_selected_vehicle_id",
-                None,
-            )
-
-            st.rerun()
-
-        except Exception as exc:
-            st.error(f"Unable to submit request: {exc}")
 
 
 def _render_booking_history(user):
