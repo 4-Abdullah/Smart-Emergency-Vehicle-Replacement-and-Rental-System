@@ -147,38 +147,31 @@ class BookingService:
         BookingService._require_role(provider, "provider", "admin")
     
         with session_scope() as session:
+    
             if provider.role == "admin":
                 rows = BookingRepository.all_bookings(session)
-            else:
-                rows = BookingRepository.provider_bookings(
-                    session, provider.id
-                )
     
-            results = []
+                return [
+                    {
+                        **BookingService._serialize(booking, vehicle),
+                        "customer_name": customer_name or "—",
+                        "provider_name": provider_name or "—",
+                    }
+                    for booking, vehicle, customer_name, provider_name in rows
+                ]
     
-            for row in rows:
-                booking, vehicle = row[0], row[1]
+            rows = BookingRepository.provider_bookings(
+                session, provider.id
+            )
     
-                data = BookingService._serialize(booking, vehicle)
-    
-                customer = BookingRepository.get_user(
-                    session, booking.customer_id
-                )
-                owner = BookingRepository.get_user(
-                    session, booking.provider_id
-                )
-    
-                data["customer_name"] = (
-                    customer.full_name if customer else "—"
-                )
-                data["provider_name"] = (
-                    owner.full_name if owner else "—"
-                )
-    
-                results.append(data)
-    
-            return results
-
+            return [
+                {
+                    **BookingService._serialize(booking, vehicle),
+                    "customer_name": customer_name or "—",
+                }
+                for booking, vehicle, customer_name in rows
+            ]
+        
     @staticmethod
     def provider_decision(user, booking_id, decision, provider_note=None):
         BookingService._require_role(user, "provider", "admin")
