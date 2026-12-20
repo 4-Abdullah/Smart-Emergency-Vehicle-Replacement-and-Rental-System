@@ -45,12 +45,14 @@ def main():
                 auth_pages.login,
                 title="Sign in",
                 icon="🔐",
-                default=True
+                default=True,
+                url_path="sign-in",
             ),
             st.Page(
                 auth_pages.register,
                 title="Register",
-                icon="📝"
+                icon="📝",
+                url_path="register",
             ),
         ]
 
@@ -66,24 +68,28 @@ def main():
                     customer_bookings.render,
                     title="Emergency Assistance",
                     icon="🚨",
-                    default=True
+                    default=True,
+                    url_path="emergency-assistance",
                 ),
                 st.Page(
                     dashboard.render,
                     title="Dashboard",
-                    icon="📊"
+                    icon="📊",
+                    url_path="customer-dashboard",
                 ),
                 st.Page(
                     auth_pages.profile,
                     title="My Profile",
-                    icon="👤"
+                    icon="👤",
+                    url_path="customer-profile",
                 ),
             ],
             "My Activity": [
                 st.Page(
                     customer_bookings.render,
                     title="My Requests & Bookings",
-                    icon="📋"
+                    icon="📋",
+                    url_path="my-requests-bookings",
                 ),
             ],
         }
@@ -95,22 +101,26 @@ def main():
                     dashboard.render,
                     title="Dashboard",
                     icon="📊",
-                    default=True
+                    default=True,
+                    url_path="provider-dashboard",
                 ),
                 st.Page(
                     provider_bookings.render,
                     title="Booking Requests",
-                    icon="📋"
+                    icon="📋",
+                    url_path="provider-booking-requests",
                 ),
                 st.Page(
                     provider_vehicles.render,
                     title="My Vehicle Inventory",
-                    icon="🚗"
+                    icon="🚗",
+                    url_path="provider-vehicle-inventory",
                 ),
                 st.Page(
                     auth_pages.profile,
                     title="My Profile",
-                    icon="👤"
+                    icon="👤",
+                    url_path="provider-profile",
                 ),
             ]
         }
@@ -122,17 +132,20 @@ def main():
                     dashboard.render,
                     title="Dashboard",
                     icon="📊",
-                    default=True
+                    default=True,
+                    url_path="admin-dashboard",
                 ),
                 st.Page(
                     admin_bookings.render,
                     title="All Bookings",
-                    icon="📋"
+                    icon="📋",
+                    url_path="admin-all-bookings",
                 ),
                 st.Page(
                     auth_pages.profile,
                     title="My Profile",
-                    icon="👤"
+                    icon="👤",
+                    url_path="admin-profile",
                 ),
             ]
         }
