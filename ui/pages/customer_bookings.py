@@ -427,7 +427,7 @@ def _render_booking_history(user):
         _show_booking_card(booking, index)
 
 
-def render():
+def render_emergency_assistance():
     require_login()
 
     user = current_user()
@@ -436,14 +436,17 @@ def render():
         st.error("This page is available to customers only.")
         st.stop()
 
-    page = st.session_state.get(
-        "customer_page",
-        "Emergency Assistance",
-    )
-
-    if page == "My Requests & Bookings":
-        _render_booking_history(user)
-        return
-
     _render_emergency_request(user)
     _render_vehicle_selection(user)
+
+
+def render_booking_history():
+    require_login()
+
+    user = current_user()
+
+    if _get_value(user, "role") != "customer":
+        st.error("This page is available to customers only.")
+        st.stop()
+
+    _render_booking_history(user)
