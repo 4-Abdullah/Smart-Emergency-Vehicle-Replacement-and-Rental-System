@@ -10,21 +10,11 @@ from repositories.booking_repository import BookingRepository
 
 VALID_CATEGORIES = {"car", "motorcycle", "scooter"}
 
-VALID_STATUSES = {
-    "pending_provider",
-    "provider_confirmed",
-    "rejected",
-    "active",
-    "completed",
-    "cancelled",
-}
-
 
 class BookingService:
 
     @staticmethod
     def _serialize(booking, vehicle, other_name=None):
-        """Convert ORM objects into safe dictionaries."""
         return {
             "id": booking.id,
             "customer_id": booking.customer_id,
@@ -51,179 +41,121 @@ class BookingService:
         }
 
     @staticmethod
+    def _require_role(user, *roles):
+        if user is None:
+            raise PermissionError("Please sign in first.")
+
+        if user.role not in roles:
+            raise PermissionError("You do not have permission.")
+
+        if not user.is_active:
+            raise PermissionError("Your account is inactive.")
+
+    @staticmethod
     def create_request(customer, data):
-        """Create an emergency replacement vehicle request."""
+        BookingService._require_role(customer, "customer")
 
-        if customer.role != "customer":
-            raise PermissionError(
-                "Only customers can create booking requests."
-            )
-
-        description = (
-            data.get("breakdown_description") or ""
-        ).strip()
-
-        location = (
-            data.get("breakdown_location") or ""
-        ).strip()
-
-        category = (
-            data.get("requested_category") or ""
-        ).strip().lower()
-
-        vehicle_id = data.get("vehicle_id")
-        pickup_date = data.get("pickup_date")
-        return_date = data.get("return_date")
+        description = (data.get("breakdown_description") or "").strip()
+        location = (data.get("breakdown_location") or "").strip()
+        category = (data.get("requested_category") or "").strip().lower()
 
         if len(description) < 10:
-            raise ValueError(
-                "Please describe the vehicle breakdown "
-                "in at least 10 characters."
-            )
+            raise ValueError("Describe the breakdown in at least 10 characters.")
 
         if not location:
-            raise ValueError(
-                "Breakdown location is required."
-            )
+            raise ValueError("Breakdown location is required.")
 
         if category not in VALID_CATEGORIES:
-            raise ValueError(
-                "Please select a valid vehicle category."
-            )
+            raise ValueError("Invalid vehicle category.")
+
+        pickup_date = data.get("pickup_date")
+        return_date = data.get("return_date")
 
         if not isinstance(pickup_date, date):
             raise ValueError("Invalid pickup date.")
 
-        if not isinstance(return_date, date):
-            raise ValueError("Invalid return date.")
+        if not isinstance(return_date, date) or return_date <= pickup_date:
+            raise ValueError("Return date must be after pickup date.")
 
         if pickup_date < date.today():
-            raise ValueError(
-                "Pickup date cannot be in the past."
-            )
-
-        if return_date <= pickup_date:
-            raise ValueError(
-                "Return date must be after pickup date."
-            )
+            raise ValueError("Pickup date cannot be in the past.")
 
         try:
-            vehicle_id = int(vehicle_id)
+            vehicle_id = int(data.get("vehicle_id"))
         except (TypeError, ValueError):
             raise ValueError("Please select a valid vehicle.")
 
         with session_scope() as session:
             vehicle = session.get(Vehicle, vehicle_id)
 
-            if vehicle is None:
-                raise ValueError(
-                    "The selected vehicle does not exist."
-                )
-
-            if not vehicle.is_active or not vehicle.is_available:
-                raise ValueError(
-                    "This vehicle is currently unavailable."
-                )
+            if vehicle is None or not vehicle.is_active or not vehicle.is_available:
+                raise ValueError("Vehicle is unavailable.")
 
             if vehicle.category != category:
-                raise ValueError(
-                    "The selected vehicle does not match "
-                    "the requested category."
-                )
+                raise ValueError("Vehicle category does not match.")
 
             rental_days = (return_date - pickup_date).days
-
             daily_rate = Decimal(str(vehicle.daily_rate))
             total_price = daily_rate * rental_days
 
-            booking_data = {
-                "customer_id": customer.id,
-                "provider_id": vehicle.provider_id,
-                "vehicle_id": vehicle.id,
-                "breakdown_description": description,
-                "breakdown_location": location,
-                "requested_category": category,
-                "pickup_date": pickup_date,
-                "return_date": return_date,
-                "daily_rate_snapshot": daily_rate,
-                "rental_days": rental_days,
-                "total_price": total_price,
-                "status": "pending_provider",
-                "payment_status": "unpaid",
-            }
-
             booking = BookingRepository.create(
                 session,
-                booking_data,
+                {
+                    "customer_id": customer.id,
+                    "provider_id": vehicle.provider_id,
+                    "vehicle_id": vehicle.id,
+                    "breakdown_description": description,
+                    "breakdown_location": location,
+                    "requested_category": category,
+                    "pickup_date": pickup_date,
+                    "return_date": return_date,
+                    "daily_rate_snapshot": daily_rate,
+                    "rental_days": rental_days,
+                    "total_price": total_price,
+                    "status": "pending_provider",
+                    "payment_status": "unpaid",
+                },
             )
 
-            return BookingService._serialize(
-                booking,
-                vehicle,
-            )
+            return BookingService._serialize(booking, vehicle)
 
     @staticmethod
     def customer_bookings(customer):
-        if customer.role != "customer":
-            raise PermissionError(
-                "Customer access required."
-            )
+        BookingService._require_role(customer, "customer")
 
         with session_scope() as session:
-            rows = BookingRepository.customer_bookings(
-                session,
-                customer.id,
-            )
+            rows = BookingRepository.customer_bookings(session, customer.id)
 
             return [
-                BookingService._serialize(
-                    booking,
-                    vehicle,
-                    provider_name,
-                )
+                BookingService._serialize(booking, vehicle, provider_name)
                 for booking, vehicle, provider_name in rows
             ]
 
     @staticmethod
     def provider_bookings(provider):
-        if provider.role not in {"provider", "admin"}:
-            raise PermissionError(
-                "Provider or admin access required."
-            )
+        BookingService._require_role(provider, "provider", "admin")
 
         with session_scope() as session:
             if provider.role == "admin":
                 rows = BookingRepository.all_bookings(session)
             else:
                 rows = BookingRepository.provider_bookings(
-                    session,
-                    provider.id,
+                    session, provider.id
                 )
 
             return [
-                BookingService._serialize(
-                    booking,
-                    vehicle,
-                    customer_name,
-                )
+                BookingService._serialize(booking, vehicle, customer_name)
                 for booking, vehicle, customer_name in rows
             ]
 
-   
     @staticmethod
-    def provider_decision(
-        user,
-        booking_id: int,
-        decision: str,
-        provider_note: str | None = None,
-    ):
+    def provider_decision(user, booking_id, decision, provider_note=None):
         BookingService._require_role(user, "provider", "admin")
 
         if decision not in {"accept", "reject"}:
             raise ValueError("Invalid booking decision.")
 
         note = (provider_note or "").strip() or None
-
         if note and len(note) > 1000:
             raise ValueError("Provider note cannot exceed 1000 characters.")
 
@@ -236,24 +168,21 @@ class BookingService:
                 raise ValueError("Booking not found.")
 
             if user.role == "provider" and booking.provider_id != user.id:
-                raise PermissionError(
-                    "You cannot manage another provider's booking."
-                )
+                raise PermissionError("You cannot manage another provider's booking.")
 
             if booking.status != "pending_provider":
-                raise ValueError("This booking has already been processed.")
+                raise ValueError("Booking has already been processed.")
+
+            vehicle = BookingRepository.lock_vehicle(
+                session, booking.vehicle_id
+            )
+
+            if vehicle is None:
+                raise ValueError("Vehicle not found.")
 
             if decision == "accept":
-                vehicle = BookingRepository.lock_vehicle(
-                    session, booking.vehicle_id
-                )
-
-                if (
-                    vehicle is None
-                    or not vehicle.is_active
-                    or not vehicle.is_available
-                ):
-                    raise ValueError("This vehicle is no longer available.")
+                if not vehicle.is_active or not vehicle.is_available:
+                    raise ValueError("Vehicle is no longer available.")
 
                 if vehicle.provider_id != booking.provider_id:
                     raise ValueError("Booking provider does not match vehicle owner.")
@@ -265,9 +194,7 @@ class BookingService:
                     booking.return_date,
                     exclude_booking_id=booking.id,
                 ):
-                    raise ValueError(
-                        "Another confirmed rental overlaps these dates."
-                    )
+                    raise ValueError("Another confirmed rental overlaps these dates.")
 
                 booking.status = "provider_confirmed"
             else:
@@ -276,139 +203,81 @@ class BookingService:
             booking.provider_note = note
             BookingRepository.flush(session)
 
-            return BookingService._serialize(session, booking)
+            customer = BookingRepository.get_user(session, booking.customer_id)
 
-    @staticmethod
-    def _require_role(user, *roles):
-        if user is None:
-            raise PermissionError("Please sign in first.")
+            return BookingService._serialize(
+                booking,
+                vehicle,
+                customer.full_name if customer else None,
+            )
 
-        if user.role not in roles:
-            raise PermissionError("You do not have permission to perform this action.")
-
-        if not user.is_active:
-            raise PermissionError("Your account is inactive.")
-        
     @staticmethod
     def cancel_customer_booking(customer, booking_id):
-        if customer.role != "customer":
-            raise PermissionError(
-                "Customer access required."
-            )
+        BookingService._require_role(customer, "customer")
 
         with session_scope() as session:
-            booking = BookingRepository.get_by_id(
-                session,
-                int(booking_id),
-            )
+            booking = BookingRepository.get_by_id(session, int(booking_id))
 
             if booking is None:
                 raise ValueError("Booking not found.")
 
             if booking.customer_id != customer.id:
-                raise PermissionError(
-                    "You cannot cancel another customer's booking."
-                )
+                raise PermissionError("You cannot cancel another customer's booking.")
 
-            if booking.status not in {
-                "pending_provider",
-                "provider_confirmed",
-            }:
-                raise ValueError(
-                    "This booking can no longer be cancelled."
-                )
+            if booking.status not in {"pending_provider", "provider_confirmed"}:
+                raise ValueError("This booking can no longer be cancelled.")
 
             booking.status = "cancelled"
             session.flush()
 
-            return {
-                "id": booking.id,
-                "status": booking.status,
-            }
+            return {"id": booking.id, "status": booking.status}
 
     @staticmethod
     def update_rental_status(provider, booking_id, new_status):
-        if provider.role not in {"provider", "admin"}:
-            raise PermissionError(
-                "Provider or admin access required."
-            )
+        BookingService._require_role(provider, "provider", "admin")
 
         if new_status not in {"active", "completed"}:
-            raise ValueError(
-                "Invalid rental status transition."
-            )
+            raise ValueError("Invalid rental status transition.")
 
         with session_scope() as session:
-            booking = BookingRepository.get_by_id(
-                session,
-                int(booking_id),
-            )
+            booking = BookingRepository.get_by_id(session, int(booking_id))
 
             if booking is None:
                 raise ValueError("Booking not found.")
 
-            if (
-                provider.role != "admin"
-                and booking.provider_id != provider.id
-            ):
-                raise PermissionError(
-                    "You cannot manage another provider's booking."
-                )
+            if provider.role != "admin" and booking.provider_id != provider.id:
+                raise PermissionError("You cannot manage another provider's booking.")
 
-            if new_status == "active":
-                if booking.status != "provider_confirmed":
-                    raise ValueError(
-                        "Only confirmed bookings can be activated."
-                    )
+            if new_status == "active" and booking.status != "provider_confirmed":
+                raise ValueError("Only confirmed bookings can be activated.")
 
-            elif new_status == "completed":
-                if booking.status != "active":
-                    raise ValueError(
-                        "Only active rentals can be completed."
-                    )
+            if new_status == "completed" and booking.status != "active":
+                raise ValueError("Only active rentals can be completed.")
 
             booking.status = new_status
             session.flush()
 
-            return {
-                "id": booking.id,
-                "status": booking.status,
-            }
+            return {"id": booking.id, "status": booking.status}
 
     @staticmethod
     def mock_pay(customer, booking_id):
-        """
-        Demonstration-only payment simulation.
-        This does not charge real money.
-        """
-        if customer.role != "customer":
-            raise PermissionError(
-                "Customer access required."
-            )
+        """Demo payment only; no real money is charged."""
+        BookingService._require_role(customer, "customer")
 
         with session_scope() as session:
-            booking = BookingRepository.get_by_id(
-                session,
-                int(booking_id),
-            )
+            booking = BookingRepository.get_by_id(session, int(booking_id))
 
             if booking is None:
                 raise ValueError("Booking not found.")
 
             if booking.customer_id != customer.id:
-                raise PermissionError(
-                    "You cannot pay for another customer's booking."
-                )
+                raise PermissionError("You cannot pay for another customer's booking.")
 
             if booking.status != "provider_confirmed":
-                raise ValueError(
-                    "Only confirmed bookings can be marked as paid."
-                )
+                raise ValueError("Only confirmed bookings can be marked as paid.")
 
             if booking.payment_status != "unpaid":
-                raise ValueError(
-                    "This booking has already been processed."
-                )
+                raise ValueError("This booking has already been processed.")
 
             booking.payment_status = "mock_paid"
             session.flush()
@@ -416,6 +285,5 @@ class BookingService:
             return {
                 "id": booking.id,
                 "payment_status": booking.payment_status,
-                "message": "Demo payment successful. "
-                           "No real money was charged.",
+                "message": "Demo payment successful. No real money was charged.",
             }
